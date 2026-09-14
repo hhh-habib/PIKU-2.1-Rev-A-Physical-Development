@@ -1,0 +1,54 @@
+# Operating-system and editor artifacts
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Temporary and generated files
+*.tmp
+*.temp
+*.bak
+*.log
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.cache/
+build/
+dist/
+.pio/
+
+# Office lock files and manuscript formats
+~$*.docx
+*.docx
+*.doc
+
+# Private source/evidence areas must never enter this documentation repository
+paper/
+archive/
+.paper_work/
+template/
+references/
+private/
+private_firmware/
+stage4_source/
+CODEX_PAPER_INSTRUCTIONS.md
+PAPER_EVIDENCE_MATRIX.md
+
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+Secrets.h
+secrets.*
+credentials.*
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*

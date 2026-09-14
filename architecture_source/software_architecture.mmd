@@ -1,0 +1,24 @@
+flowchart TB
+    H[Human supervisor] <--> D[WebDashboard]
+    D <--> P[PriorityWebServer]
+    P <--> R[Request and control layer in main.cpp]
+
+    R --> SAF[SafetyManager]
+    R --> NAV[NavigationManager]
+    R --> SEN[SensorManager]
+    SAF --> ACT[MotorController and DriveCommandHandler]
+    NAV --> ACT
+    NAV <--> SER[ServoScanner]
+    NAV <--> IMU[ImuManager]
+    SEN --> SAF
+    SEN --> NAV
+    ACT --> ROBOT[Physical robot]
+    ROBOT --> SEN
+
+    SEN --> PUB[DashboardPublisher]
+    PUB --> D
+    SEN --> DISP[DisplayManager]
+    R <--> RADIO[RadioManager]
+
+    NOTE[Cooperative and state-machine driven;<br/>no per-component RTOS-task or hard-real-time claim]
+    NOTE -.-> R

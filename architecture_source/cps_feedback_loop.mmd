@@ -1,0 +1,9 @@
+flowchart LR
+    ENV[Physical environment] --> ACQ[Multi-sensor acquisition]
+    ACQ --> STATE[Embedded state]
+    STATE --> DEC[Safety and navigation decision]
+    DEC --> ACT[Motors and scanning servo]
+    ACT --> ENV
+
+    STATE <--> DASH[Local Wi-Fi dashboard]
+    DASH <--> HUMAN[Human supervisor]

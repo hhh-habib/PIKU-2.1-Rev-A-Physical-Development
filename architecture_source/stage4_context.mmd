@@ -1,0 +1,12 @@
+flowchart TB
+    H[Human supervisor / unified interface]
+    H --> C[Communication layer]
+    C --> N[CPS Node V1<br/>fixed node / coordinator]
+    C --> V[PIKU V2.0.1<br/>mobile node]
+    C --> A[PIKU 2.1 Rev A<br/>mobile node]
+    N <--> E[Physical environment]
+    V <--> E
+    A <--> E
+
+    S[Separate later Stage-4 research layer;<br/>not part of standalone Rev A baseline]
+    S -.-> C

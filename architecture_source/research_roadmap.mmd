@@ -1,0 +1,15 @@
+flowchart TB
+    subgraph IV[IMPLEMENTED / VALIDATED]
+      V1[PIKU V1] --> V20[PIKU V2.0]
+      V20 --> V201[PIKU V2.0.1]
+      V201 --> A[PIKU 2.1 Rev A]
+      A --> S4[Stage-4 multi-node CPS integration]
+    end
+
+    subgraph PF[PLANNED / FUTURE RESEARCH]
+      FULL[PIKU 2.1 full development] --> HC[Higher-capability mobile CPS]
+      HC --> STACK[Raspberry Pi-class compute / ROS 2 / mapping / Edge AI]
+      STACK --> DIST[Distributed intelligent monitoring and decision-support CPS]
+    end
+
+    S4 -. research progression .-> FULL

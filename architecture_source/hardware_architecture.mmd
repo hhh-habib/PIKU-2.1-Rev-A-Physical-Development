@@ -1,0 +1,23 @@
+flowchart TB
+    B[3 x 18650 cells in 3S] --> P[3S 12.6 V charging/protection board]
+    P --> SW[Master switch]
+    SW --> B1[LM2596 #1<br/>6.2 V motor-driver rail]
+    SW --> B2[LM2596 #2<br/>5.2 V logic/peripheral rail]
+
+    B1 --> L[L298N<br/>motor-power branch only]
+    L --> M[Four 6 V geared motors]
+
+    B2 --> C[ESP32-S3 VIN]
+    B2 --> F[SG90, HC-SR04, MQ-2,<br/>regulated nRF24 adapter]
+    C --> V[ESP32-S3 3.3 V rail]
+    V --> T[Left/right IR, DHT22, flame,<br/>MPU6050, SH1106 OLED]
+
+    C -. direction and shared PWM .-> L
+    C -. servo control .-> F
+    T -. sensor and display interfaces .-> C
+    F -. sensor and radio interfaces .-> C
+
+    G[All grounds common] --- B1
+    G --- B2
+    G --- C
+    G --- L
