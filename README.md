@@ -61,11 +61,23 @@ flowchart TB
 
 The architecture is cyber-physical because sensed environmental state changes embedded decisions, those decisions actuate the robot, and the resulting physical change is sensed again. Human supervision remains connected through the local dashboard. Mermaid sources are retained in [`architecture_source/`](architecture_source/).
 
+### Software Architecture
+
+![PIKU 2.1 Rev A software architecture](figures/architecture/PIKU_2.1_Rev_A_Software_Architecture.png)
+
+The software architecture summarizes the cooperative sensing, safety, navigation, control, communication, dashboard, and physical-actuation flow of the standalone Rev A prototype.
+
 ## Hardware Architecture
 
 The platform uses an ESP32-S3 DevKitC-1 N16R8, four 6 V geared motors on a 4WD chassis, an L298N driver, SG90 scanning servo, HC-SR04, dual reflective IR sensors, MPU6050, DHT22, MQ-2, digital flame sensor, SH1106 OLED, and nRF24L01+PA+LNA through a regulated adapter.
 
 Two implemented 47 kΩ/100 kΩ dividers condition the HC-SR04 ECHO and MQ-2 analog signals before the ESP32-S3 inputs. There is no physical buzzer, wheel encoder, compass, camera, STM32, or Raspberry Pi in Rev A. See [Hardware Architecture](docs/HARDWARE_ARCHITECTURE.md).
+
+### Technical Blueprint
+
+![PIKU 2.1 Rev A technical blueprint](figures/architecture/PIKU_2.1_Rev_A_Technical_Blueprint_Black.png)
+
+The technical blueprint provides a compact visual overview of the physical prototype, major hardware interfaces, power architecture, and implementation layout.
 
 ## Power Architecture
 
