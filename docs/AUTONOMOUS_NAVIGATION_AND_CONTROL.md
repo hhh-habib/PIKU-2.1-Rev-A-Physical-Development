@@ -1,79 +1,91 @@
 # Autonomous Navigation and Control
 
-## Classification
+## What AUTO does
 
-PIKU 2.1 Rev A implements **reactive autonomous navigation and obstacle-recovery behavior**. It does not implement SLAM, mapping, localization, global path planning, absolute heading, trajectory tracking, wheel odometry, or closed-loop wheel-speed control.
+V3.2 performs **reactive** navigation: it acts on current front IR and ultrasonic evidence, scans around a local obstacle, and chooses a usable direction. It does not perform SLAM, mapping, localization, global route planning, odometry, or certified collision avoidance. Its current behavior is defined by frozen firmware source `41281d8325d88c70e074e008a2550a1164102132`.
 
-## Evidence sources
+The HC-SR04 on the servo samples FRONT and scans LEFT/FRONT/RIGHT. Two low front IR modules supply immediate local obstacle evidence. The MPU6050 supports short-term relative turns. These sensors cover different zones; an open sonar result does not cancel an active IR guard.
 
-- Left reflective IR input: GPIO7, active LOW
-- Right reflective IR input: GPIO8, active LOW
-- Front/scanning HC-SR04: GPIO9 TRIG and divided GPIO10 ECHO
-- Servo scan commands: left 170°, front 90°, right 10°
-- MPU6050: short-term gyro-Z integration for relative turning
+## Sonar evidence used by navigation
 
-The low reflective sensors and higher ultrasonic scan cover different physical zones. Their evidence is complementary.
+| State | Interpretation |
+| --- | --- |
+| `DistanceValid` | Trusted finite distance |
+| `ClearNoEcho` | Trusted no useful return; operationally OPEN |
+| `SensorFault` | Untrusted sensor fault |
+| `Stale` | Old/untrusted result |
 
-## Validated ordinary-obstacle sequence
+`ClearNoEcho` is useful for choosing a path but is neither a measured long distance nor proof of unbounded free space. Fault and Stale are not usable path evidence.
 
-```mermaid
-flowchart LR
-    O[Obstacle evidence] --> S[STOP]
-    S --> RP[50 ms reverse preparation]
-    RP --> R[220 ms controlled reverse]
-    R --> SE[150 ms settle]
-    SE --> SC[Fresh LEFT / FRONT / RIGHT scan]
-    SC --> CH[Compare trustworthy safe directions]
-    CH --> T[Gyro-assisted relative SPIN]
-    T --> ST[STOP / settle]
-    ST --> F[Fresh IR and front-ultrasonic evidence]
-    F --> C{Clear and trustworthy?}
-    C -->|yes| A[Continue AUTO]
-    C -->|no| B[Remain stopped and re-evaluate/retry]
+## Normal obstacle avoidance
+
+A finite FRONT reading at or below **20 cm**, or current IR obstacle evidence, interrupts ordinary AUTO motion. The normal maneuver is:
+
+```text
+NORMAL → obstacle → STOP → bounded short reverse
+       → trusted LEFT/FRONT/RIGHT scan → usable/open side
+       → approximately 35° gyro-assisted turn → STOP → fresh AUTO decision
 ```
 
-The pipeline is timestamp/state driven so it does not monopolize the service loop. Ordinary blocked situations can enter a stopped retry state and periodically rescan rather than permanently abandoning AUTO.
+The scanner uses its physical left/front/right orientations, and side-scan evidence may override an initial IR-based preference if that side is unsafe. A trusted `ClearNoEcho` can be selected as OPEN. If neither path is usable, the robot stays stopped and follows bounded retry/reassessment. Ordinary turns use an approximately **35°** target; the recovery increments below use a different target.
 
-## Direction policy
+The maneuver is phase and timestamp driven so STOP, mode changes, hazards, and web servicing can interrupt it. The MPU6050 provides short-term relative rotation, with bounded fallback/timeout behavior. No physical turn-angle distribution was measured for V3.2. Earlier approximately 30–35° observations belong to the September firmware history, not this release's measured accuracy.
 
-- Left-IR evidence gives an initial right-escape preference.
-- Right-IR evidence gives an initial left-escape preference.
-- Both-IR or ultrasonic evidence triggers the shared reverse/scan/select/turn workflow.
-- Fresh side-scan evidence can override an initial preference when the preferred side is unsafe.
-- Clear/no-echo remains distinct from sensor fault or stale evidence.
-- Post-turn forward motion requires current IR clearance and a fresh trustworthy front sample.
+## Immediate boxed-in recognition
 
-## Relative turn control
+A **trusted complete** directional scan enters boxed recovery immediately only if:
 
-The configured relative target is **35°**, with a firmware tolerance of ±1° around the integrated target. At turn start, the firmware resets the relative-angle accumulator and uses a fresh stopped gyro-Z sample for short-term bias. Fresh angular-rate samples are integrated with a deadband. Timed fallback and a hard timeout remain available if IMU evidence becomes unusable.
+| LEFT | FRONT | RIGHT |
+| --- | --- | --- |
+| finite **<30 cm** | finite **<30 cm** | finite **<30 cm** |
 
-Physical observations placed repeated avoidance spins at approximately **30–35°**. This was not a calibrated angular-accuracy experiment, so the ±1° firmware tolerance must not be presented as ±1° physical accuracy.
+All three conditions must hold. If any trusted direction is `ClearNoEcho`, the robot is not classified as fully boxed-in. Fault or stale data is not substituted for a finite boxed result. Less obvious stuck/oscillation evidence may also lead to recovery through the existing history policy.
 
-## Hazard interruption and recovery
+## Locked-side Recovery V3.2
 
-Configured environmental hazards override ordinary AUTO motion:
+Recovery exists to find a usable heading, not to run a second forward-navigation routine. It uses the completed scan when trustworthy, chooses LEFT or RIGHT, and **locks that choice for the mission**.
 
-`hazard detected → STOP → maintain alarm and monitoring → approximately 2 s continuously clear → fresh scan → continue AUTO if safe`
+```text
+BOXED → choose and lock side → ~25° increment → STOP → FRONT check
+                                                ├─ ≥30 cm or OPEN → NORMAL AUTO
+                                                └─ blocked → locked-side check → next ~25° if safe
+```
 
-If the hazard reappears during the clear interval, the timer resets and the robot remains stopped. In the 14 September integrated room run, a flame stimulus interrupted AUTO, the dashboard maintained the alarm while the condition remained active, and AUTO continued after clearance. Exact detection, stop, dashboard-update, and clear-to-resume latencies were not measured.
+A fresh finite FRONT distance **≥30 cm** or `ClearNoEcho` ends recovery immediately and normal AUTO makes the next movement decision. A still-blocked front causes an inspection of **only the locked side**. The robot does not alternate LEFT and RIGHT after every turn, repeat a full scan after every increment, or perform a recovery-only forward trial.
 
-## Manual control boundaries
+A finite selected-side result **≤7 cm** is a hard pivot veto. At most **seven** same-side increments are allowed. If a mission cannot obtain a usable heading, it stops and waits about **2,500 ms** before a new scan/mission. A new mission may choose a new side; the current mission never swaps its lock. The 30 cm, 7 cm, seven-turn, and cooldown values are prototype control constants.
 
-Manual commands are supervised through the local dashboard and remain bounded by command freshness. Browser movement commands refresh approximately every 250 ms; a 750 ms deadman stops active movement when valid refreshes disappear. Forward motion remains subject to front safety evidence. These are configuration values, not measured response-time distributions.
+## IR interruption during recovery
 
-## Key configuration values
+Either IR input acts as an immediate local close-obstacle guard. It does **not** select the escape direction. If IR triggers during a recovery turn, the current motion stops and the active gyro target is discarded while the chosen side stays locked.
 
-| Configuration | Value | Interpretation |
-| --- | ---: | --- |
-| AUTO front obstacle | 20 cm | Software threshold, not calibrated sensor accuracy |
-| General obstacle/caution | 25 cm | Software threshold |
-| Manual forward STOP | 25 cm | Software threshold |
-| Manual forward clear hysteresis | 30 cm | Software threshold |
-| Near-obstacle threshold | 7 cm | Software threshold; distinct from observed IR behavior |
-| HC-SR04 configured maximum | 350 cm | Request/range configuration, not a calibrated >350 cm result |
-| Relative turn target | 35° | Configuration value |
-| Observed turns | Approximately 30–35° | Approximate physical observation |
+```text
+IR trigger → STOP → 200 ms backward pulse → STOP / IR check
+                                     ├─ IR active → next bounded 200 ms pulse
+                                     └─ IR clear → front check → same-side recovery if needed
+```
 
-## Physical limitations
+The limit is **five reverse pulses per mission**. STOP, mode change, hazard, or sonar fault can preempt the backoff. Reverse is time-based: there is no rear obstacle sensor or encoder-confirmed reverse distance. IR reports local obstacle evidence, not full swept-volume clearance.
 
-Motion is open loop at the wheels: no encoders, differential duty feedback, or odometry are present. Turn outcome depends on floor, traction, battery/load conditions, motor variation, and IMU behavior. Reflective IR performance varies with target material, color, geometry, and lighting; tested black targets were unreliable. Supervision and an accessible power cutoff remain necessary.
+## Sonar fault and automatic reacquisition
+
+In AUTO or recovery, `SensorFault` or `Stale` causes an autonomous stop. The firmware cancels the current gyro turn, locked recovery commitment, IR backoff, and pending stale movement, then enters `SONAR_REACQUIRE`. `ClearNoEcho` does not enter this fault path.
+
+```text
+FAULT / STALE → motors OFF → cancel maneuver → SONAR_REACQUIRE
+             → front-only samples while stopped
+             → two consecutive fresh trusted FRONT results
+             → fresh normal AUTO decision → automatic resume
+```
+
+A trusted result can be finite `DistanceValid` or `ClearNoEcho`. During reacquisition there is **no spin, reverse, or repeated full scan**. STOP, web control, and hazard service remain active. The approximately **1,000 ms** fast observation window affects diagnostic status, not permission to move. Persistent faults leave the robot stopped with lightweight front retries. Recovery of sensing requires neither a reboot nor a second AUTO click.
+
+## Hazard and Manual boundaries
+
+Flame/gas hazards interrupt AUTO motion. Recoverable hazards require about **two seconds continuously clear**, then a fresh decision; recurring hazards reset that interval. Critical temperature retains separate stop authority. Exact detection-to-stop or resume latency was not instrumented.
+
+Manual remains operator-supervised. Fresh finite FRONT sonar **≤20 cm** blocks Forward, **≥25 cm** clears its ultrasonic block, and the interval between retains the previous state. `ClearNoEcho`, `SensorFault`, and `Stale` do not impose a sonar-only Manual movement block. Front IR independently guards Forward. Backward has no rear-clearance verification. Manual flame/gas override bypasses only that local hazard movement lock, subject to STOP, dead-man/session, temperature, known obstacles, and other higher-priority conditions.
+
+## Evidence boundary
+
+The project owner reported a supervised functional physical PASS for V3.2 normal avoidance, boxed recovery, IR backoff, fault reacquisition, and return to AUTO. The normal **35°** and recovery **25°** targets, thresholds, and pulse/cooldown values are verified firmware constants, not calibrated physical distributions. See [testing and validation](TESTING_AND_VALIDATION.md).

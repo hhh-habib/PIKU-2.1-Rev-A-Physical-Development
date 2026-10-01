@@ -1,239 +1,102 @@
-# PIKU 2.1 Rev A — Physical Development and Cyber-Physical Systems Research Platform
+# PIKU 2.1 Rev A — Physical Development
 
-**ESP32-S3 Mobile Robotic CPS for Environmental Inspection, Priority-Aware Control, Reactive Navigation, and Human-Supervised Monitoring**
+PIKU 2.1 Rev A is a four-wheel ESP32-S3 environmental-inspection research robot. This repository documents the built prototype, its standalone control behavior, and the limits of its evidence. Firmware lives in the separate Advanced Firmware repository.
 
-> **Repository status:** Private research documentation. Standalone PIKU 2.1 Rev A development is frozen at firmware tag `v2.1-revA-final`, commit `8f6f2dc9a9aa507493003fda701efd953d3b13cd`.
+![PIKU 2.1 Rev A physical prototype](figures/robot/Piku2.1_Rev_A.jpeg)
 
-<p align="center">
-  <img src="figures/robot/Piku2.1_Rev_A.jpeg" alt="PIKU 2.1 Rev A physical prototype" width="820">
-</p>
+**Current status:** Physically validated standalone research prototype — 2026-10-01. The project owner reported a supervised functional PASS for V3.2. This is not a quantified performance benchmark or safety certification.
 
-<p align="center"><em>PIKU 2.1 Rev A standalone mobile robotic research prototype.</em></p>
-
-## Overview
-
-PIKU 2.1 Rev A is a physically validated, four-wheel mobile cyber-physical-systems (CPS) research prototype built around an ESP32-S3 DevKitC-1 N16R8. It combines local sensing, priority-aware embedded control, reactive obstacle recovery, environmental monitoring, and browser-based human supervision in one low-cost platform.
-
-The repository is the publication-safe engineering record of the physical prototype. It documents the implemented architecture and its evidence boundaries; it does not contain the research manuscript, private firmware source, credentials, or later Stage-4 source code.
-
-## Why PIKU 2.1 Rev A Was Developed
-
-Rev A advances the earlier PIKU V2.0 and V2.0.1 mobile environmental-inspection platforms. It moves the mobile node to the ESP32-S3 N16R8, separates motor and logic/peripheral power domains, broadens sensing and diagnostics, adds MPU6050-assisted relative turning, and strengthens cooperative safety and autonomous recovery behavior. The goal was a more capable standalone experimental platform before multi-node integration—not a commercial robot or certified safety system.
-
-## Position in the Research Platform
-
-| Stage | Status | Role |
-| --- | --- | --- |
-| PIKU V1 | Implemented historical stage | Early mobile-robotics foundation |
-| [PIKU V2.0](https://github.com/hhh-habib/PIKU-V2.0-Physical-Development) | Implemented historical stage | ESP32 environmental sensing, manual/AUTO operation, SoftAP supervision, directional ultrasonic inspection |
-| [PIKU V2.0.1](https://github.com/hhh-habib/PIKU-V2.0.1-Physical-Development) | Implemented historical stage | Improved sensing, hazard behavior, dashboard, validation, and autonomous-operation refinement |
-| **PIKU 2.1 Rev A** | **Implemented and validated** | ESP32-S3 standalone mobile node documented here |
-| Stage-4 multi-node CPS integration | Implemented later research layer | CPS Node V1, PIKU V2.0.1, and PIKU 2.1 Rev A under shared human supervision |
-| Higher-capability PIKU/CPS stages | Planned/future | Improved mechanics and power, perception, heterogeneous control, localization, mapping, ROS 2, Edge AI, and distributed decision support |
-
-Firmware and later CPS-integration development are maintained in separate private research repositories. See the [research roadmap](docs/RESEARCH_PLATFORM_ROADMAP.md) and [Stage-4 context](docs/STAGE4_CPS_INTEGRATION_CONTEXT.md).
-
-## Key Engineering Contributions
-
-- Hardware/software co-design around a compact ESP32-S3 mobile node.
-- Separate 6.2 V motor-driver and 5.2 V logic/peripheral rails with a shared ground reference.
-- Multi-zone obstacle evidence from two reflective IR sensors and a servo-mounted HC-SR04.
-- Cooperative, priority-aware control in which STOP and hazards retain authority over ordinary motion.
-- Non-blocking reactive obstacle recovery with fresh scans and gyro-assisted relative turns.
-- Local SoftAP/STA supervision, telemetry, diagnostics, OLED status, and a secondary bounded nRF24 path.
-- Iterative physical validation with explicit separation between direct observations, retrospective estimates, configuration values, and unmeasured quantities.
-
-The contribution is the integrated engineering architecture and validated research platform, not the invention of the individual commercial modules. Details are in [Engineering Contribution](docs/ENGINEERING_CONTRIBUTION.md).
-
-## System Architecture
-
-```mermaid
-flowchart TB
-    H[Human supervisor] <--> W[Local web dashboard]
-    W <--> E[ESP32-S3 embedded state and priority control]
-    ENV[Physical environment] --> S[Ultrasonic, IR, IMU, DHT22, MQ-2, flame sensing]
-    S --> E
-    E --> A[Motor driver, motors, and scanning servo]
-    A --> ENV
-    E --> O[SH1106 local display]
-    E -. bounded secondary path .-> R[nRF24 radio]
-```
-
-The architecture is cyber-physical because sensed environmental state changes embedded decisions, those decisions actuate the robot, and the resulting physical change is sensed again. Human supervision remains connected through the local dashboard. Mermaid sources are retained in [`architecture_source/`](architecture_source/).
-
-### Software Architecture
-
-![PIKU 2.1 Rev A software architecture](figures/architecture/PIKU_2.1_Rev_A_Software_Architecture.png)
-
-The software architecture summarizes the cooperative sensing, safety, navigation, control, communication, dashboard, and physical-actuation flow of the standalone Rev A prototype.
-
-## Hardware Architecture
-
-The platform uses an ESP32-S3 DevKitC-1 N16R8, four 6 V geared motors on a 4WD chassis, an L298N driver, SG90 scanning servo, HC-SR04, dual reflective IR sensors, MPU6050, DHT22, MQ-2, digital flame sensor, SH1106 OLED, and nRF24L01+PA+LNA through a regulated adapter.
-
-Two implemented 47 kΩ/100 kΩ dividers condition the HC-SR04 ECHO and MQ-2 analog signals before the ESP32-S3 inputs. There is no physical buzzer, wheel encoder, compass, camera, STM32, or Raspberry Pi in Rev A. See [Hardware Architecture](docs/HARDWARE_ARCHITECTURE.md).
-
-### Technical Blueprint
-
-![PIKU 2.1 Rev A technical blueprint](figures/architecture/PIKU_2.1_Rev_A_Technical_Blueprint_Black.png)
-
-The technical blueprint provides a compact visual overview of the physical prototype, major hardware interfaces, power architecture, and implementation layout.
-
-## Power Architecture
-
-```mermaid
-flowchart TB
-    B[3 x 18650 cells in 3S] --> P[3S 12.6 V charging/protection board]
-    P --> SW[Master switch]
-    SW --> B1[LM2596 #1<br/>6.2 V motor-driver rail]
-    SW --> B2[LM2596 #2<br/>5.2 V logic/peripheral rail]
-    B1 --> L[L298N<br/>motor-power branch only]
-    L --> M[Four 6 V geared motors]
-    B2 --> C[ESP32-S3 VIN]
-    B2 --> F[SG90, HC-SR04, MQ-2,<br/>regulated nRF24 adapter]
-    C --> V[ESP32-S3 3.3 V rail]
-    V --> T[Dual IR, DHT22, flame module,<br/>MPU6050, SH1106 OLED]
-```
-
-All grounds are common. The L298N ENA and ENB jumpers are removed; ENA and ENB are physically tied and driven by shared GPIO18 PWM. The 5V-EN jumper remains installed, and the L298N has no external connection to the 5.2 V peripheral rail. See [Power and Interface Architecture](docs/POWER_AND_INTERFACE_ARCHITECTURE.md).
-
-## Embedded Software Architecture
-
-The frozen firmware uses cooperative subsystem servicing and state-machine progression. `main.cpp` coordinates modes and the priority service loop; `SafetyManager` owns safety authority; `NavigationManager` owns AUTO progression; `SensorManager` prepares coherent evidence; `MotorController` and `DriveCommandHandler` own motion output; and `PriorityWebServer`, `WebDashboard`, and `DashboardPublisher` support local supervision. `ServoScanner`, `ImuManager`, `DisplayManager`, and `RadioManager` provide bounded support services.
-
-This architecture is not described as one RTOS task per component and makes no hard-real-time guarantee. See [Software Architecture](docs/SOFTWARE_ARCHITECTURE.md).
-
-## Priority-Aware Control
-
-The implemented priority model keeps safety and motion authority ahead of presentation work:
-
-1. STOP retains immediate authority.
-2. Active hazards interrupt ordinary autonomous behavior.
-3. Manual movement remains valid only while command refresh and deadman conditions are satisfied.
-4. AUTO decisions require fresh, trustworthy obstacle evidence.
-5. Dashboard, display, environmental sampling, and radio services are cooperatively bounded below safety/motion work.
-
-The design supports supervised research operation; it is not formal functional-safety certification.
-
-## Autonomous Navigation and Recovery
-
-The validated reactive sequence is:
-
-`obstacle evidence → STOP → reverse preparation → reverse → settle → fresh LEFT/FRONT/RIGHT scan → select safe direction → gyro-assisted relative SPIN → STOP → fresh sensing → continue or re-evaluate`
-
-LEFT and RIGHT low-mounted reflective IR sensors complement the higher servo-mounted ultrasonic scan. The MPU6050 assists short-term relative rotation. The configured target is 35°; observed physical turns were approximately 30–35°. This is reactive autonomous navigation and obstacle recovery—not SLAM, localization, mapping, absolute heading, trajectory tracking, or global path planning. See [Autonomous Navigation and Control](docs/AUTONOMOUS_NAVIGATION_AND_CONTROL.md).
-
-## Sensor and Environmental Monitoring
-
-| Evidence source | Implemented role | Boundary |
-| --- | --- | --- |
-| HC-SR04 on SG90 | Front ranging and LEFT/FRONT/RIGHT scans | `-1 / no echo` remains a no-valid-echo state, not a calibrated long distance |
-| Left/right reflective IR | Low front-left and front-right obstacle zones | Target, angle, distance, and lighting sensitive; black targets were unreliable |
-| MPU6050 | Motion state, tilt, and short-term gyro-Z turn integration | No compass, absolute heading, odometry, or localization |
-| DHT22 | Temperature and humidity telemetry | No independent metrology calibration reported |
-| MQ-2 | Relative gas/smoke ADC indication | Uncalibrated; no ppm or gas-identification claim |
-| Flame module DO | Prototype optical hazard input | Not certified fire detection; optical susceptibility remains |
-
-## Communication and Dashboard
-
-The ESP32-S3 serves the dashboard locally. A supervisor can connect directly through SoftAP or through a provisioned 2.4 GHz STA/home network. This is not a cloud-control architecture: embedded control and safety remain on the ESP32-S3. Wi-Fi/HTTP is the primary interactive path; nRF24 is a bounded secondary experimental M2M path.
-
-<table>
-  <tr>
-    <td align="center"><img src="figures/dashboard/Overview.png" alt="Overview dashboard view" width="360"><br><sub>Overview</sub></td>
-    <td align="center"><img src="figures/dashboard/Control.png" alt="Control dashboard view" width="360"><br><sub>Control</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="figures/dashboard/Sensors.png" alt="Sensors dashboard view" width="360"><br><sub>Sensors</sub></td>
-    <td align="center"><img src="figures/dashboard/Communication.png" alt="Communication dashboard view" width="360"><br><sub>Communication</sub></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><img src="figures/dashboard/Systems.png" alt="Systems dashboard view" width="520"><br><sub>Systems</sub></td>
-  </tr>
-</table>
-
-See [Communication and Dashboard](docs/COMMUNICATION_AND_DASHBOARD.md).
-
-## Physical Prototype
-
-<table>
-  <tr>
-    <td align="center"><img src="figures/robot/front_side.png" alt="PIKU front view" width="390"><br><sub>Front</sub></td>
-    <td align="center"><img src="figures/robot/left_side.png" alt="PIKU left-side view" width="390"><br><sub>Left</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="figures/robot/rear_side.png" alt="PIKU rear view" width="390"><br><sub>Rear</sub></td>
-    <td align="center"><img src="figures/robot/up.png" alt="PIKU top view" width="390"><br><sub>Top: controller, power converters, sensing, radio/display, wiring, and physical integration</sub></td>
-  </tr>
-</table>
-
-The photographs show an exposed research prototype. Visible wiring and module placement are evidence of the tested physical integration, not a production enclosure.
-
-## Experimental Validation
-
-Evidence is reported with its original strength:
-
-| Evidence class | Supported result |
+| Frozen firmware reference | Identity |
 | --- | --- |
-| **Direct observation — 10 September baseline** | Final unified firmware exercised for approximately 30 minutes; SoftAP and STA had been physically demonstrated; reactive recovery and environmental paths operated in the tested prototype |
-| **Direct observation — 14 September integrated run** | STA/AUTO operation at 80% commanded speed in an approximately 200 ft² room; repeated avoidance with no observed physical collision during that run; dashboard remained available; a flame stimulus interrupted motion, maintained the alarm, and allowed AUTO continuation after clearance |
-| **Retrospective operator estimate** | Approximately 15–20 obstacle encounters in the principal room run; repeated approximately 20-, 25-, and 30-minute sessions; hazard path exercised more than 10 times; recovery observed at 80–100% commanded settings |
-| **Configuration value** | 35° relative-turn target; 750 ms Manual deadman; configured ultrasonic thresholds |
-| **Unmeasured quantity** | Formal collision probability, reliability, wheel speed, calibrated angular accuracy, RF/latency distributions, battery endurance, gas concentration, and calibrated long-range ultrasonic performance |
+| Executable source | `41281d8325d88c70e074e008a2550a1164102132` |
+| Final master merge | `93a44eff1445fb675fdf737645988436b1883cbc` |
+| Release tag | `revA-standalone-v3.2-physical-validated-20261001` |
 
-Frozen clean-build record: RAM 53,524 / 327,680 bytes (16.3%); flash 1,009,317 / 6,553,600 bytes (15.4%). Full boundaries are in [Testing and Validation](docs/TESTING_AND_VALIDATION.md).
+The earlier `v2.1-revA-final` release remains part of project history. V3.2 is the current standalone behavior reference. The firmware still reports `2.1.0-revA-stage2` internally; that version string was not changed for V3.2.
 
-## Prototype Hardware Cost
+## Why this platform exists
 
-The author-estimated prototype component cost is **BDT 5,005**. This hardware-only estimate excludes labor, engineering development time, computer equipment, tools, shipping, fabrication overhead, and unlisted development resources. It is not a production BOM or commercial unit cost. See [Hardware BOM and Cost](docs/HARDWARE_BOM_AND_COST.md).
+Rev A combines mobile sensing, local safety decisions, reactive navigation, and browser-based human supervision in a low-cost CPS research prototype. It extends earlier PIKU stages with an ESP32-S3, separate motor and peripheral power rails, more diagnostics, and MPU6050-assisted relative turns. It is a platform for supervised experiments, not a commercial inspection product.
 
-## Stage-4 CPS Integration Context
+## Hardware at a glance
 
-After standalone Rev A validation, the robot later participated in a separate Stage-4 research layer with PIKU V2.0.1 and [CPS Node V1](https://github.com/hhh-habib/CPS-Node-V1-Physical-Development). Stage 4 added a shared communication and supervision context while keeping motion control and safety local to each robot/node.
+| Subsystem | Implemented hardware and role |
+| --- | --- |
+| Controller and drive | ESP32-S3 N16R8, L298N, four geared motors on a 4WD chassis |
+| Obstacle sensing | Servo-mounted HC-SR04 scans left/front/right; two low front IR sensors provide local close-obstacle evidence |
+| Motion evidence | MPU6050 supports short-term relative turns, without absolute heading or odometry |
+| Environment | DHT22, relative/uncalibrated MQ-2, and optical flame module |
+| Supervision | ESP32-S3-served dashboard, SH1106 OLED, and secondary experimental nRF24 path |
+| Power | Separate 6.2 V motor-driver and 5.2 V logic/peripheral rails with common ground |
 
-Stage-4 behavior is not part of the standalone Rev A paper baseline, and no Stage-4 source is included here. The relationship is documented in [Stage-4 CPS Integration Context](docs/STAGE4_CPS_INTEGRATION_CONTEXT.md).
+See [hardware architecture](docs/HARDWARE_ARCHITECTURE.md), [power/interfaces](docs/POWER_AND_INTERFACE_ARCHITECTURE.md), and the [author-estimated BOM](docs/HARDWARE_BOM_AND_COST.md). The hardware design did not change in V3.2.
 
-## Research Platform Roadmap
+## How the software controls motion
 
-Implemented stages progress from PIKU V1 through V2.0, V2.0.1, Rev A, and the later Stage-4 multi-node layer. Planned research may explore improved mechanics and power, camera perception, ESP32-S3/STM32 partitioning, richer communications, calibrated sensing, localization/mapping, Raspberry Pi-class computing, ROS 2, Edge AI, and distributed intelligent CPS research. Future items are not current capabilities.
+The firmware services sensing, browser commands, safety, Manual or AUTO control, telemetry, display, and radio in a cooperative loop. Safety and operator STOP take priority over ordinary motion. `NavigationManager` handles normal AUTO, boxed-in recovery, and sonar reacquisition; `MotorController` applies the resulting drive action. These are state-machine responsibilities, not independent real-time tasks. See [software architecture](docs/SOFTWARE_ARCHITECTURE.md).
 
-See [Research Platform Roadmap](docs/RESEARCH_PLATFORM_ROADMAP.md).
+### Manual: operator-supervised
 
-## Current Limitations
+The dashboard offers Forward, Backward, Left, Right, STOP, speed, and Pivot/Spin turning. A held command is refreshed; release, STOP, mode change, an applicable lost control session, or the 750 ms command timeout stops motion.
 
-Rev A uses an L298N with voltage loss, shared motor PWM, open-loop mobility, and no encoders, absolute heading, localization, mapping, or SLAM. Reflective IR is target-sensitive; MQ-2 is uncalibrated; the flame sensor is optically limited; networking observations are environment-specific; HTTP is unauthenticated; exposed wiring remains; and energy endurance, latency, and RF distributions were not formally characterized. See [Limitations and Evidence Boundaries](docs/LIMITATIONS_AND_EVIDENCE_BOUNDARIES.md).
+Fresh finite FRONT sonar at **20 cm or less** blocks Forward; **25 cm or more** clears that ultrasonic block. Between 20 and 25 cm the previous block state remains. Trusted `ClearNoEcho` does not create a sonar-only block. `SensorFault` or `Stale` also does not, by itself, disable Manual movement. Front IR remains an independent immediate Forward guard. Backward and turning are operator-supervised; there is no rear obstacle sensor or verified rear clearance.
 
-## Repository Structure
+An intentional Manual flame/gas override bypasses **only** the local flame/gas movement lock. Detection remains visible. STOP, dead-man/session rules, critical temperature, known obstacles, and other higher-priority conditions still apply. Override is not a declaration of safety.
 
-```text
-.
-├── README.md
-├── CHANGELOG.md
-├── architecture_source/        # Auditable Mermaid sources
-├── docs/                       # Engineering and evidence documentation
-└── figures/
-    ├── circuit/                # Simplified interconnection/power overview
-    ├── dashboard/              # Five implemented dashboard views
-    └── robot/                  # Selected physical prototype photographs
-```
+### AUTO: normal reactive navigation
 
-## Publication Status
+Normal AUTO reacts to current front sonar and IR evidence. A finite front obstacle at or below **20 cm** starts ordinary avoidance:
 
-Research manuscript preparation and supervisor/conference review are maintained separately. Formal publication metadata and citation information will be added after publication.
+**obstacle → stop → bounded short reverse → left/front/right scan → usable side → approximately 35° gyro-assisted turn → fresh decision**
 
-No manuscript or draft is distributed in this repository. No claim of acceptance, submission, or publication is made here.
+A trusted `ClearNoEcho` is operationally OPEN for path selection. If no path is safe, AUTO remains stopped and retries within its bounds. This is local reactive behavior; it does not map the room or plan a global route.
 
-## Researcher / Development Lead
+### Boxed-in Recovery V3.2
 
-**Md. Habibur Rahman Habib**
+A trusted complete scan is immediately boxed-in only when **left, front, and right are each finite and strictly below 30 cm**. Any trusted `ClearNoEcho` prevents that classification. Recovery obtains a usable heading, then hands control straight back to normal AUTO:
 
-**First Author & Lead Developer / System Architect — Hardware and Embedded Software, PIKU 2.1 Rev A**
+**trusted scan → choose and lock left or right → approximately 25° turn → stop → front check**
 
-Department of Electrical and Electronic Engineering  
-Independent University, Bangladesh
+A finite front result **at least 30 cm**, or `ClearNoEcho`, ends recovery immediately. If front remains blocked, only the locked side is checked before another same-side increment. A selected-side finite result **7 cm or less** vetoes the pivot. A mission allows at most **seven** recovery turns. Failure stops the robot and applies about **2,500 ms** cooldown before a fresh mission. These are prototype control constants.
 
-## Responsible Use
+Either front IR sensor can interrupt recovery motion. The robot stops, commands a **200 ms** backward pulse, stops and checks IR, and repeats only while IR stays active, up to **five pulses per mission**. IR does not choose or change the locked side. Once IR clears, recovery checks front and continues on that same side only if needed. Reverse is timed; rear clearance is not sensor verified. See [autonomous navigation and control](docs/AUTONOMOUS_NAVIGATION_AND_CONTROL.md).
 
-PIKU 2.1 Rev A is a supervised research prototype. Its MQ-2 and flame modules are not certified safety detectors, and its prototype electrical layout is not an industrial production reference. Operate with battery, polarity, voltage-divider, moving-part, and accessible power-cutoff precautions described in [Safety and Responsible Use](docs/SAFETY_AND_RESPONSIBLE_USE.md).
+## Sensor faults and automatic resume
 
-Before any future visibility change, complete the [Public Release Checklist](docs/PUBLIC_RELEASE_CHECKLIST.md). No open-source license is granted by this repository at this time.
+| Sonar state | Meaning | Dashboard |
+| --- | --- | --- |
+| `DistanceValid` | Trusted finite range | VALID with centimetres |
+| `ClearNoEcho` | No useful return; operationally OPEN | OPEN |
+| `SensorFault` | Untrusted fault | FAULT |
+| `Stale` | Old, untrusted result | STALE |
+
+`ClearNoEcho` is not a measured long distance. In AUTO or recovery, `SensorFault` or `Stale` stops motors, cancels the active gyro turn, recovery commitment, and IR backoff, and discards stale movement. `SONAR_REACQUIRE` then samples front only with motors off: no spin, reverse, or repeated full scan. STOP, web control, and hazard handling stay active. Two consecutive fresh trusted front results, finite or `ClearNoEcho`, cause a fresh AUTO decision and automatic resume. No reboot or second AUTO click is needed. The approximately **1,000 ms** fast observation window is diagnostic; a continuing fault keeps the robot stopped with lightweight retry.
+
+The HC-SR04 cannot perfectly distinguish a disconnected LOW echo line from a genuine no-return. OPEN is an operational decision, not proof of unlimited empty space.
+
+## Hazards, dashboard, and communication
+
+Flame and gas detection can stop AUTO and remain visible on the dashboard; a recoverable hazard requires continuous clearance before a fresh AUTO decision. Critical temperature retains separate stop authority. The browser dashboard is served on the robot through direct SoftAP or provisioned STA/Home Wi-Fi. The Control page puts mode, turn mode, speed, override when applicable, alarms, movement/STOP, and servo controls ahead of diagnostics. `/ping` heartbeat and `/data` telemetry serve distinct roles. nRF24 is secondary experimental communication, not the browser control path. Use the unauthenticated HTTP dashboard on a trusted, supervised network. See [communication and dashboard](docs/COMMUNICATION_AND_DASHBOARD.md) and [responsible use](docs/SAFETY_AND_RESPONSIBLE_USE.md).
+
+## Validation and limits
+
+The frozen V3.2 source passed the PlatformIO build, **10/10 native C++ tests**, **3/3 Python tests**, and dashboard JavaScript parsing. Build use was **58,740 / 327,680 bytes RAM** and **1,038,217 / 6,553,600 bytes flash**. The project owner separately reported a supervised functional physical PASS for the final behavior. [Testing and validation](docs/TESTING_AND_VALIDATION.md) separates these results from older dated observations.
+
+Exact latency distributions, turn-angle error distributions, reverse displacement, RF reliability statistics, and formal safety benchmarks were not instrumented. IR coverage is local, MQ-2 is not a calibrated gas-concentration instrument, and the robot lacks rear sensing and encoders. See [limitations and evidence boundaries](docs/LIMITATIONS_AND_EVIDENCE_BOUNDARIES.md).
+
+## Documentation map and next stage
+
+| Read this for | Document |
+| --- | --- |
+| Responsibilities and control priority | [Software architecture](docs/SOFTWARE_ARCHITECTURE.md) |
+| Normal AUTO, boxed recovery, fault reacquisition | [Autonomous navigation and control](docs/AUTONOMOUS_NAVIGATION_AND_CONTROL.md) |
+| Software checks, owner-reported physical result, historical evidence | [Testing and validation](docs/TESTING_AND_VALIDATION.md) |
+| Engineering contribution and research positioning | [Engineering contribution](docs/ENGINEERING_CONTRIBUTION.md) and [roadmap](docs/RESEARCH_PLATFORM_ROADMAP.md) |
+| Next software migration | [Stage 4 CPS integration context](docs/STAGE4_CPS_INTEGRATION_CONTEXT.md) |
+| Release history and disclosure checks | [Changelog](CHANGELOG.md) and [public release checklist](docs/PUBLIC_RELEASE_CHECKLIST.md) |
+
+The existing software architecture and dashboard screenshots were created before V3.2; where they show older control or sonar labels, treat those portions as **historical/outdated figures**. The text documents and frozen firmware define current behavior. Figures were not edited for this synchronization.
+
+**Next software-development stage:** migrate the frozen standalone V3.2 behavior into the separate Stage 4 CPS integration without replacing its coordinator, registration, radio, lease, endpoint, telemetry, Wi-Fi, or Node V1 architecture. Stage 4 has **not** yet been shown to contain V3.2 behavior. No Stage 4 migration is performed here.
+
+This repository contains project documentation and figures, not the frozen firmware source or credentials. Its prototype hardware cost is author-estimated at **BDT 5,005**, excluding labor and development overhead. No open-source license or safety certification is implied.

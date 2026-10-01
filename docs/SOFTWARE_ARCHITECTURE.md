@@ -1,88 +1,76 @@
 # Software Architecture
 
-## Baseline and scope
+## Scope and control picture
 
-This document describes the validated standalone architecture referenced by firmware tag `v2.1-revA-final` and commit `8f6f2dc9a9aa507493003fda701efd953d3b13cd`. Source code is maintained in a separate private research repository and is intentionally absent here.
+This is the research-facing explanation of the **frozen standalone V3.2** system: executable source `41281d8325d88c70e074e008a2550a1164102132`, release tag `revA-standalone-v3.2-physical-validated-20261001`. The source is in the Advanced Firmware repository. The earlier `v2.1-revA-final` baseline is historical.
 
-## Component responsibilities
+The ESP32-S3 uses one cooperative service loop and state-machine phases. The browser requests actions, but embedded safety and motor control retain authority.
 
-| Component | Ownership |
-| --- | --- |
-| `main.cpp` | Initialization, mode transitions, priority service loop, and Manual coordination |
-| `NavigationManager` | Non-blocking AUTO navigation, scanning, turn, retry, stuck-suspicion recovery, and hazard-recovery progression |
-| `SafetyManager` | Hazard classification and motion authority |
-| `SensorManager` | Scheduled acquisition, freshness/health qualification, and coherent sensor snapshots |
-| `MotorController` | L298N direction and shared-PWM ownership |
-| `DriveCommandHandler` | Manual command validation and Pivot/Spin dispatch |
-| `ServoScanner` | LEFT/FRONT/RIGHT head positioning |
-| `ImuManager` | MPU6050 sampling, health, motion/tilt state, and short-term gyro-Z evidence |
-| `WebDashboard` | SoftAP/STA networking, HTTP endpoints, commands, and telemetry JSON |
-| `PriorityWebServer` | Control-priority request handling |
-| `DashboardPublisher` | Change-aware, rate-bounded telemetry publication |
-| `DisplayManager` | Local OLED telemetry and warnings |
-| `RadioManager` | Bounded nRF24 heartbeat and receive handling |
-
-## Data and control flow
-
-```mermaid
-flowchart TB
-    H[Human supervisor] <--> D[WebDashboard]
-    D <--> P[PriorityWebServer]
-    P <--> R[Request and control layer in main.cpp]
-    R --> SAF[SafetyManager]
-    R --> NAV[NavigationManager]
-    R --> SEN[SensorManager]
-    SEN --> SAF
-    SEN --> NAV
-    SAF --> ACT[MotorController and DriveCommandHandler]
-    NAV --> ACT
-    NAV <--> SER[ServoScanner]
-    NAV <--> IMU[ImuManager]
-    ACT --> ROBOT[Physical robot]
-    ROBOT --> SEN
-    SEN --> PUB[DashboardPublisher]
-    PUB --> D
-    SEN --> DISP[DisplayManager]
-    R <--> RADIO[RadioManager]
+```text
+Sensors and browser commands
+          ↓
+Safety decisions and operator STOP
+          ↓
+Mode control: Manual or AUTO
+          ↓
+Manual held command | AUTO normal navigation / locked recovery / sonar reacquisition
+          ↓
+MotorController → L298N → wheels
 ```
 
-The firmware is cooperative and state-machine driven. The architecture deliberately leaves service opportunities between maneuver steps so HTTP handling, STOP, mode changes, sensing, telemetry, and Manual deadman checks can continue. Components are not claimed to be independent RTOS tasks, and no hard-real-time or deterministic latency guarantee is made.
+STOP, mode changes, active hazards, known obstacle guards, and applicable control-session/dead-man rules are evaluated around motion work. Presentation and auxiliary services continue in bounded opportunities. This architecture has no hard-real-time latency or certified functional-safety claim.
 
-## Priority and authority
+## Responsibilities
 
-1. **STOP and mode changes:** retain immediate operational authority.
-2. **Safety evidence:** active hazards and serious stale/fault conditions can block motion.
-3. **Motion control:** Manual validity/deadman and current AUTO state determine requested actuation.
-4. **Fresh sensing:** AUTO forward motion and post-maneuver continuation depend on current trustworthy evidence.
-5. **Presentation/support:** telemetry publication, OLED updates, environmental sampling, and nRF24 work are rate bounded or deferred below urgent control work.
+| Actual component | Responsibility |
+| --- | --- |
+| `main.cpp` | Initialization, cooperative loop, mode transitions, Manual command lifecycle, and service priority |
+| `SensorManager` | Scheduled sensing, freshness/health qualification, and coherent snapshots |
+| `SafetyManager` | Environmental hazards, obstacle evidence, and motion authority |
+| `DriveCommandHandler` / `MotorController` | Manual command dispatch and final L298N direction/shared-PWM output |
+| `NavigationManager` | AUTO decisions, normal avoidance, boxed recovery, hazard continuation, and `SONAR_REACQUIRE` |
+| `ServoScanner` / `ImuManager` | Directional ultrasonic head and short-term gyro-assisted relative turns |
+| `PriorityWebServer` / `WebDashboard` | Priority HTTP control, embedded dashboard, commands, and telemetry endpoints |
+| `DashboardPublisher` | Changed, rate-bounded telemetry publication |
+| `DisplayManager` / `RadioManager` | Local OLED status and bounded secondary nRF24 service |
 
-This is a priority-aware software design, not a certified safety architecture.
+These names describe source components, not one independent RTOS task per row. `NavigationManager` uses phases and timestamps so STOP, sensing, web requests, and hazards can be serviced between maneuver steps.
 
-## Manual command lifecycle
+## Sensor meaning and decision priority
 
-The dashboard exposes forward, reverse, left, right, STOP, speed, and turn-mode controls. Pivot energizes only the outside motor side; Spin drives the sides in opposite directions. A held movement control refreshes approximately every 250 ms. The firmware stops active Manual movement after 750 ms without a valid refresh. Pointer/touch release, cancellation, visibility loss, page exit, STOP, mode changes, and safety events preserve explicit stop behavior.
+| Ultrasonic state | Decision meaning |
+| --- | --- |
+| `DistanceValid` | Fresh trusted finite range; compare centimetres with the applicable threshold |
+| `ClearNoEcho` | Trusted no useful return; operationally OPEN without inventing a distance |
+| `SensorFault` | Untrusted fault |
+| `Stale` | Old/untrusted sample |
 
-Manual forward requests remain subject to fresh front-ultrasonic safety checks. The timing constants bound command validity but do not represent measured end-to-end network latency.
+IR sensors watch low front zones; the servo-mounted HC-SR04 watches another zone. One sensor's open result does not erase a known obstacle from another. The HC-SR04 no-return state is not proof of infinite empty space.
 
-## Sensor evidence and freshness
+Explicit STOP and mode transitions preempt ordinary motion. Critical temperature and other higher-priority safety conditions remain authoritative. Flame/gas detection interrupts AUTO; an intentional Manual override bypasses only its local flame/gas movement lock while preserving visibility and all independent stops. Sonar Fault/Stale stops **AUTO and recovery**, but by itself does not remove operator-supervised Manual movement authority.
 
-`SensorManager` distinguishes finite ultrasonic data, clear/no-echo conditions, faults, and stale evidence. `NavigationManager` aggregates directional samples conservatively and asks for fresh sensing after maneuvers. A clear reading from one sensing zone does not automatically cancel an obstacle reported by another valid zone.
+## Manual control
 
-Environmental evidence feeds `SafetyManager`. Recoverable hazards keep the robot stopped while active; continuous clearance is then followed by a fresh scan before AUTO continuation. Nonrecoverable or serious fault conditions retain stop/re-arm authority.
+The browser provides Forward, Backward, Left, Right, STOP, speed, and Pivot/Spin mode. Held controls refresh periodically; release, STOP, mode change, an applicable lost session, or the **750 ms** command timeout stops motion. These timing settings are firmware constants, not measured network latency.
 
-## Telemetry, dashboard, display, and radio
+Fresh finite FRONT sonar **≤20 cm** blocks Forward, **≥25 cm** clears the ultrasonic block, and **20–25 cm** retains the prior latch. `ClearNoEcho` does not create a sonar-only block. `SensorFault` or `Stale` does not create a sonar-only Manual block. Front IR independently guards Forward, and known side/turn obstacles and higher-priority safety gates still apply. Backward is operator-supervised; there is no rear sensor.
 
-`DashboardPublisher` publishes changed telemetry at bounded rates to the embedded web interface. The dashboard presents sensor, safety, navigation, network, radio, and system state. `DisplayManager` provides a compact local view. `RadioManager` maintains the secondary nRF24 path without making peer reachability a prerequisite for dashboard operation.
+## AUTO control
 
-Wi-Fi/HTTP remains the primary interactive path. The dashboard is served locally by the ESP32-S3; there is no external application server or cloud-control dependency.
+Normal reactive navigation uses current front and IR evidence. A front obstacle starts a bounded reverse, trusted left/front/right scan, usable-side choice, approximately **35°** gyro-assisted turn, then a fresh decision. The MPU6050 supplies relative turn evidence, not an absolute heading or odometry.
 
-## Build footprint
+A trusted complete scan with finite **left <30 cm, front <30 cm, right <30 cm** enters boxed recovery immediately. Any trusted `ClearNoEcho` prevents fully boxed classification. Recovery chooses and locks LEFT or RIGHT, turns approximately **25°** at a time, and checks front after every stopped increment. Front **≥30 cm** or `ClearNoEcho` hands control immediately to normal AUTO. If still blocked, only the locked side is inspected before another increment. A finite selected-side **≤7 cm** vetoes a pivot. Recovery is limited to **seven turns** and a failed mission has about **2,500 ms** cooldown.
 
-The frozen clean-build record reports:
+IR in recovery is an immediate close-obstacle guard, not a direction selector. An IR trigger stops motion; reverse clearance uses at most **five 200 ms pulses**, with a stop/IR check after each. Clearing IR retains the chosen side and leads to a fresh front check. Reverse is timed and has no rear-clearance verification.
 
-| Resource | Used / available | Reported proportion |
-| --- | ---: | ---: |
-| RAM | 53,524 / 327,680 bytes | 16.3% |
-| Flash | 1,009,317 / 6,553,600 bytes | 15.4% |
+`SensorFault` or `Stale` in AUTO/recovery stops motors, cancels the turn, recovery commitment, and IR backoff, discards stale movement, and enters `SONAR_REACQUIRE`. The robot remains stopped with front-only sampling, no spin, reverse, or full repeated scan. Two consecutive fresh trusted FRONT results, finite or `ClearNoEcho`, trigger a fresh normal AUTO decision automatically. The approximately **1,000 ms** fast observation window does not authorize blind movement. A continuing fault keeps motors off while STOP, web, and hazard service continue.
 
-These build figures do not establish runtime heap/stack margin, execution-time bounds, or a computational benchmark.
+See [autonomous navigation and control](AUTONOMOUS_NAVIGATION_AND_CONTROL.md) for the maneuver sequence and limits.
+
+## Dashboard, communications, and evidence
+
+`WebDashboard` serves local SoftAP and provisioned STA/Home Wi-Fi access. The browser uses `/ping` for heartbeat and `/data` for telemetry. Ultrasonic display labels are VALID with centimetres, OPEN, FAULT, and STALE. `DashboardPublisher`, OLED, and nRF24 service do not replace embedded motor authority. nRF24 remains a secondary experimental path.
+
+The V3.2 build used **58,740 / 327,680 bytes RAM** and **1,038,217 / 6,553,600 bytes flash**. Those figures do not measure runtime timing or stack margin. The [testing record](TESTING_AND_VALIDATION.md) separates software verification from owner-reported supervised physical validation.
+
+The existing [software architecture image](../figures/architecture/PIKU_2.1_Rev_A_Software_Architecture.png) predates V3.2. It is a **historical/outdated figure** for detailed recovery and sonar reacquisition; this text and the frozen source govern current behavior.

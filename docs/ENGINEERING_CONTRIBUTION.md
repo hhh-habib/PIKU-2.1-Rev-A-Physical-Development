@@ -11,10 +11,12 @@ The engineering contribution lies in their evidence-bounded integration as a reu
 3. **Physical subsystem integration** on a compact 4WD prototype with common-ground and signal-conditioning requirements documented for reproducibility.
 4. **Priority-aware embedded control** that preserves STOP and hazard authority while cooperatively servicing motion, sensing, networking, display, and radio work.
 5. **Multi-sensor evidence handling** that keeps low-zone reflective IR and higher scanning ultrasonic evidence distinct and freshness-aware.
-6. **Reactive navigation** using stop, reverse, fresh directional scanning, safe-side selection, gyro-assisted relative turning, and post-maneuver re-evaluation.
+6. **Reactive navigation** that separates approximately 35° normal avoidance from locked-side approximately 25° boxed recovery, with bounded IR close-obstacle backoff and a direct return to normal AUTO.
 7. **Human-supervised local networking** through an ESP32-S3-served SoftAP/STA dashboard without transferring embedded control to a cloud service.
 8. **Iterative physical validation** with direct observations, retrospective estimates, configuration values, and unmeasured quantities explicitly separated.
-9. **Research-platform continuity** from earlier PIKU stages to a later multi-node CPS integration layer.
+9. **Explicit sensor-state policy** distinguishing finite distance, operationally OPEN no-echo, fault, and stale data; autonomous fault reacquisition resumes from fresh front evidence without reusing interrupted motion.
+10. **Operator-supervised Manual policy** with 20/25 cm Forward hysteresis, independent IR guard, and narrowly scoped flame/gas override.
+11. **Research-platform continuity** from earlier PIKU stages to an existing Stage 4 integration architecture whose V3.2 migration remains next.
 
 ## Novelty and performance restraint
 

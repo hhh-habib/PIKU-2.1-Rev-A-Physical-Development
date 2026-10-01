@@ -1,43 +1,30 @@
 # Limitations and Evidence Boundaries
 
-## Mobility and control
+## Mobility and obstacle coverage
 
-- The L298N introduces voltage loss between the 6.2 V driver supply and the motors.
-- ENA and ENB share one PWM signal; independent left/right speed duty is unavailable.
-- There are no wheel encoders, odometry, absolute heading, or closed-loop wheel-speed measurements.
-- Mobility is open loop and depends on surface, traction, motor variation, load, and battery state.
-- The MPU6050 supports short-term relative turning only.
-- There is no localization, mapping, SLAM, trajectory tracking, or global path planning.
+- The L298N loses voltage, and its two enable inputs share PWM. Rev A has no independent left/right duty control, wheel encoders, odometry, absolute heading, closed-loop wheel-speed measurement, localization, mapping, or global path planning.
+- The MPU6050 supports short-term relative turning; surface, traction, load, battery state, and motor variation still affect the physical turn. V3.2 turn-angle error and repeatability distributions were not statistically characterized.
+- There is **no rear obstacle sensor**. Normal avoidance and recovery reverse actions are time-based, and no encoder confirms reverse distance or rear clearance.
+- Front IR supplies local immediate close-obstacle evidence. It does not cover the robot's full swept volume, and response varies with material, color, angle, geometry, adjustment, and lighting. Tested black targets were unreliable in earlier observations.
+- Servo scan commands do not establish calibrated field-of-view angles. The HC-SR04 does not prove collision-free space around the whole chassis.
 
-## Sensing
+## Sonar and environmental sensing
 
-- Reflective IR response is target-, angle-, distance-, geometry-, adjustment-, and lighting-sensitive; tested black targets were unreliable.
-- MQ-2 output is raw/relative and uncalibrated; it is not ppm, gas identification, or certified detection.
-- The low-cost flame sensor is optically sensitive. A black shroud improved the tested configuration but does not eliminate future false alarms.
-- DHT22 performance was not independently calibrated for metrology.
-- HC-SR04 `-1 / no echo` means no valid echo, not a fabricated distance or calibrated >350 cm measurement.
-- Servo commands are not a calibrated scan field-of-view measurement.
+- `DistanceValid` is a trusted finite range. `ClearNoEcho` is operationally treated as OPEN, but is **not** a measured distant range or proof of infinite empty space. An HC-SR04 disconnected LOW echo line cannot be perfectly distinguished from a genuine no-return.
+- `SensorFault` and `Stale` are untrusted. AUTO/recovery stop and reacquire front evidence; Manual may remain operator-supervised when sonar is unavailable. That authority does not certify movement as safe.
+- MQ-2 gives a relative uncalibrated output, not industrial calibrated gas concentration, gas identity, or certified detection.
+- The optical flame module is susceptible to scene/lighting effects. Its shroud improved an earlier tested setup but does not establish false-alarm immunity or certified fire detection.
+- DHT22 was not independently calibrated for metrology.
 
-## Communication and software
+## Communications and physical build
 
-- SoftAP/STA distance and responsiveness observations are environment-specific.
-- No formal latency, packet-loss, jitter, throughput, RSSI, interference, or RF-coverage distribution was measured.
-- The local HTTP interface is unauthenticated and relies on a trusted supervised network.
-- Cooperative priority handling is not a hard-real-time guarantee or functional-safety certification.
-- nRF24 is a secondary experimental path; no long-range or multi-agent performance claim is made for standalone Rev A.
+- The local HTTP dashboard is unauthenticated and should be used on a trusted, supervised network.
+- Earlier SoftAP/STA range and responsiveness observations depend on the environment. No formal response-latency distribution, packet-loss, jitter, throughput, interference, RF-coverage, or nRF24 reliability statistic was benchmarked for V3.2.
+- Prototype wiring and mechanics are exposed and not production hardened. Battery energy endurance was not characterized with voltage/current logging.
+- The final tested hardware had no added motor suppression/bulk-capacitor network. The circuit figure is a simplified system overview, not a certified construction schematic.
 
-## Physical and electrical platform
+## What the validation supports
 
-- Prototype wiring and mechanics are exposed and are not production-hardened.
-- Battery energy endurance was not formally characterized with voltage/current logging.
-- The final tested prototype had no added motor suppression/bulk capacitor network; that fact is not a general recommendation for future designs.
-- The circuit figure is a simplified interconnection/power overview, not a certified or construction-ready schematic.
+The frozen source passed software build and host checks. The project owner **reported** a supervised functional physical PASS for the final V3.2 robot. This confirms tested functions qualitatively; it does not supply exact latency, turn-angle error, reverse displacement, RF reliability, obstacle-avoidance success percentages, or formal safety metrics. Earlier September room-run observations and retrospective estimates remain historical evidence, not V3.2 instrumented measurements.
 
-## Evidence boundaries
-
-- The 10 September baseline and 14 September room run are functional prototype observations.
-- The estimated 15–20 obstacle events, repeated 20/25/30-minute sessions, more than 10 hazard exercises, and 80–100% command-setting observations are retrospective, not a predefined trial dataset.
-- No exact success percentage, confidence interval, formal collision-free reliability, battery endurance, measured wheel speed, calibrated turn accuracy, calibrated gas concentration, or certified detection performance is supported.
-- A planned 35-trial repeatability protocol had no completed controlled trial rows; it must not be described as executed.
-
-These boundaries are part of the result, not omissions to be silently removed in future summaries.
+PIKU 2.1 Rev A is a **research prototype**, not certified industrial safety equipment or a life-safety detector. A planned controlled repeatability record had no completed trial rows; no percentage success or confidence interval is derived from it. See [testing and validation](TESTING_AND_VALIDATION.md).

@@ -1,21 +1,55 @@
 # Testing and Validation
 
-## Evidence policy
+## Evidence and release identity
 
-PIKU 2.1 Rev A is a physically validated functional research prototype. This record is not a certification report or a statistical reliability study. Results retain one of four explicit classes:
+This record separates **software verification**, **owner-reported supervised physical validation**, and **measurements not performed**. The executable source is `41281d8325d88c70e074e008a2550a1164102132`; final master merge is `93a44eff1445fb675fdf737645988436b1883cbc`; release tag is `revA-standalone-v3.2-physical-validated-20261001`. The release date is **2026-10-01**.
 
-- **DIRECT OBSERVATION:** reported from physical operation of the robot.
-- **RETROSPECTIVE OPERATOR ESTIMATE:** reported after operation without a contemporaneous trial-by-trial log.
-- **CONFIGURATION VALUE:** verified in the frozen implementation; not itself a measured physical result.
-- **UNMEASURED QUANTITY:** no suitable instrumented record exists.
+Earlier September observations below belong to an earlier firmware baseline. Their times, angles, range observations, and build footprint are preserved as history and are **not** assigned to the V3.2 physical test.
 
-The validated standalone firmware identity is tag `v2.1-revA-final`, commit `8f6f2dc9a9aa507493003fda701efd953d3b13cd`.
+## A. V3.2 software verification
 
-## A. 10 September baseline validation
+The frozen Advanced Firmware verification record reports:
+
+| Gate | Result |
+| --- | --- |
+| PlatformIO ESP32-S3 build | PASS |
+| Native C++ tests | **10/10 PASS** |
+| Python source/contract tests | **3/3 PASS** |
+| Embedded dashboard JavaScript parse | PASS |
+| Build RAM | **58,740 / 327,680 bytes** |
+| Build flash | **1,038,217 / 6,553,600 bytes** |
+
+The build and host checks verify implementation and test contracts. They do not measure physical response latency, movement distance, turn accuracy, or safety performance.
+
+## B. V3.2 supervised functional physical validation
+
+The project owner **reported PASS** after final supervised testing of the physical standalone robot. The report confirms satisfactory functional behavior for:
+
+- normal AUTO obstacle avoidance and immediate boxed-in recovery;
+- locking a recovery direction and returning directly to normal AUTO when a usable front heading appears;
+- IR-triggered bounded recovery backoff;
+- Manual movement, finite-distance Forward hysteresis, intentional flame/gas override, and operator STOP;
+- operational `ClearNoEcho` = OPEN behavior;
+- sonar fault/reconnect, front reacquisition, and AUTO continuation without reboot or a second AUTO click; and
+- dashboard VALID / OPEN / FAULT / STALE presentation.
+
+This is **owner-reported functional validation** of the tested setup, not a trial-by-trial statistical dataset. The firmware's approximately **35°** normal turn, **25°** recovery increment, **20/25 cm** Manual hysteresis, **30 cm** boxed/handoff criteria, **7 cm** hard veto, **seven-turn** limit, **200 ms/five-pulse** IR backoff, and approximately **2,500 ms** cooldown are source-verified control constants. They are not measured physical performance values.
+
+## C. Measurements not performed for V3.2
+
+Functional physical validation was completed, but exact **response-latency distributions, turn-angle errors or distributions, reverse displacement, RF packet loss/reliability statistics, obstacle-avoidance success percentages, and formal safety benchmarks were not instrumented**. No rear sensor or encoder confirmed timed reverse clearance. HC-SR04 `ClearNoEcho` is operationally OPEN but does not prove infinite free space or perfectly distinguish a disconnected LOW echo line. IR does not cover the complete swept volume; MQ-2 is not a calibrated industrial gas-concentration instrument.
+
+There is no industrial safety certification, statistically supported collision probability, calibrated gas concentration, formal battery-endurance study, or measured wheel speed from PWM. The [limitations record](LIMITATIONS_AND_EVIDENCE_BOUNDARIES.md) defines these boundaries.
+
+## D. Historical September evidence — earlier firmware baseline
+
+The following dated observations and estimates are retained from the pre-V3.2 record. **DIRECT OBSERVATION** means reported physical operation; **RETROSPECTIVE OPERATOR ESTIMATE** means recalled without a contemporaneous trial log; **CONFIGURATION VALUE** means an earlier software setting; **UNMEASURED** means no instrumented record. None of the historical values below substitutes for a V3.2 benchmark.
+
+### 10 September baseline validation
 
 | Item | Evidence class | Supported statement |
 | --- | --- | --- |
-| Final integrated operation | **DIRECT OBSERVATION** | Final unified AUTO-recovery firmware was physically exercised for approximately 30 minutes |
+| September integrated operation | **DIRECT OBSERVATION** | Earlier unified AUTO-recovery firmware was physically exercised for approximately 30 minutes |
 | Useful battery period | **DIRECT OBSERVATION** | Control, telemetry, sensing, and AUTO remained functional; low power later caused robot/network disconnect |
 | SoftAP and STA | **DIRECT OBSERVATION** | Both local network paths were physically demonstrated across the final test history |
 | Practical STA use | **DIRECT OBSERVATION / APPROXIMATE** | Stable practical control was observed within approximately 30 ft / 9 m in the tested environment |
@@ -28,7 +62,7 @@ The validated standalone firmware identity is tag `v2.1-revA-final`, commit `8f6
 
 Battery voltage/current, state of charge, turn-angle distribution, network latency, RF distribution, and calibrated sensor accuracy were not instrumented. The approximately 30-minute observation is not a formal battery-endurance claim.
 
-## B. 14 September integrated STA room run
+### 14 September integrated STA room run
 
 | Item | Evidence class | Supported statement |
 | --- | --- | --- |
@@ -42,7 +76,7 @@ Battery voltage/current, state of charge, turn-angle distribution, network laten
 
 This was an integrated physical demonstration, not an instrumented navigation-accuracy, collision-rate, RF, or safety-certification experiment. It does not establish guaranteed collision-free navigation, maximum navigable area, or a 100% success rate.
 
-## C. Retrospective operational observations
+### Retrospective operational observations
 
 These observations were reported after the principal run and were not logged as predefined controlled trial rows.
 
@@ -57,7 +91,7 @@ These observations were reported after the principal run and were not logged as 
 
 A planned controlled record contained 15 obstacle, 10 flame, and 10 relative-turn trial templates, but **zero rows were executed/logged as that predefined dataset**. No `15/15`, `10/10`, `30/35`, percentage success, or combined statistic is claimed.
 
-## Configuration values versus observations
+### Historical configuration values versus observations
 
 | Topic | Configuration value | Physical evidence boundary |
 | --- | --- | --- |
@@ -70,25 +104,25 @@ A planned controlled record contained 15 obstacle, 10 flame, and 10 relative-tur
 | Manual refresh/deadman | Approximately 250 ms / 750 ms | Does not measure network or release-to-stop latency |
 | Hazard clear | Approximately 2 s continuously clear | Physical sequence observed; exact timing not instrumented |
 
-## Sensor-specific evidence
+### Historical sensor-specific evidence
 
-### MQ-2
+#### MQ-2
 
 The analog path responded qualitatively and crossed configured relative thresholds during tests. Raw values are uncalibrated. No ppm concentration, gas identification, selectivity, or formal warm-up specification is supported.
 
-### Flame sensor
+#### Flame sensor
 
 The final hardware uses the 3.3 V digital output on GPIO6, active HIGH, with a black optical shroud. Earlier unshielded operation showed optical false triggering from sunlight and some colored objects. The shroud improved the tested configuration, but no future false-alarm immunity, calibrated range, or certified fire-detection claim is supported.
 
-### Reflective IR
+#### Reflective IR
 
 Detection depends on reflectivity, material, angle, geometry, distance, lighting, and sensor adjustment. Representative obstacles were observed around approximately 7 cm; tested black targets were not reliably detected.
 
-### HC-SR04
+#### HC-SR04
 
 `-1 / no echo` is maintained as a distinct no-valid-echo state. It must not be converted into a fabricated long distance or claimed as a calibrated measurement beyond 350 cm.
 
-## Firmware build verification
+### Historical clean-build verification
 
 | Result | Frozen record |
 | --- | ---: |
@@ -97,18 +131,3 @@ Detection depends on reflectivity, material, angle, geometry, distance, lighting
 | Flash | 1,009,317 / 6,553,600 bytes (15.4%) |
 
 Build size does not prove runtime timing, heap/stack margin, or reliability.
-
-## Explicitly unmeasured or unvalidated
-
-- Collision probability and obstacle-avoidance success rate
-- Formal battery endurance, discharge curve, capacity, or efficiency
-- Wheel speed derived from commanded PWM percentage
-- Calibrated relative-turn accuracy or repeatability distribution
-- End-to-end command/STOP latency, jitter, packet loss, or RF coverage distribution
-- Calibrated gas concentration, selectivity, or flame-detection accuracy/range
-- Calibrated ultrasonic performance beyond the configured maximum
-- Mapping, localization, odometry, SLAM, or trajectory accuracy
-
-## Conclusion
-
-The records support coordinated sensing, local supervision, reactive recovery, environmental interruption, and AUTO continuation in the tested prototype. They support a functional research-prototype designation—not industrial readiness, formal reliability, safety certification, or quantified navigation accuracy.

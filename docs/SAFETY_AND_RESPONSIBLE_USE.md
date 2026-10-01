@@ -11,6 +11,14 @@ PIKU 2.1 Rev A is a supervised research prototype. It is not production equipmen
 - Do not base safety-critical decisions on prototype measurements or dashboard state.
 - Do not treat the HC-SR04 no-echo state as a guaranteed clear distance.
 
+## Operating-mode boundaries
+
+**AUTO and recovery:** Ultrasonic `SensorFault` or `Stale` stops autonomous motion and enters stopped front-only `SONAR_REACQUIRE`. Two consecutive fresh trusted front results allow a fresh automatic AUTO decision. An IR trigger during recovery stops motion and permits only bounded timed reverse pulses; no rear sensor checks the reverse path.
+
+**MANUAL:** Movement is operator-supervised. Unavailable sonar alone does not revoke Manual authority or certify a route. Fresh finite front sonar blocks Forward at 20 cm or less and clears the ultrasonic block at 25 cm or more; front IR independently guards Forward. Left, Right, and Backward remain supervised, and Manual Reverse has no rear verification. STOP, applicable dead-man/session rules, critical temperature, and known obstacles still constrain movement.
+
+An intentional Manual flame/gas override acknowledges the hazard and bypasses only its local movement lock. Detection stays visible; override does not declare the environment safe or bypass other guards. A trusted `ClearNoEcho` is operationally OPEN but never proof of unlimited empty space.
+
 ## Electrical checks
 
 - Verify battery, charging/protection-board, converter, controller, driver, and peripheral polarity before power-up.

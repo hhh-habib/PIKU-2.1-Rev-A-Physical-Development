@@ -2,7 +2,7 @@
 
 ## Scope and baseline
 
-This document describes the physically implemented PIKU 2.1 Rev A standalone prototype. The validated firmware reference is tag `v2.1-revA-final`, commit `8f6f2dc9a9aa507493003fda701efd953d3b13cd`. Later Stage-4 networking work is outside this hardware baseline.
+This document describes the physically implemented PIKU 2.1 Rev A standalone prototype. The current validated standalone firmware reference is tag `revA-standalone-v3.2-physical-validated-20261001`, executable source commit `41281d8325d88c70e074e008a2550a1164102132`. The hardware design did not change in V3.2; the earlier `v2.1-revA-final` reference is historical. Later Stage-4 networking work is outside this hardware baseline.
 
 ## Platform composition
 
